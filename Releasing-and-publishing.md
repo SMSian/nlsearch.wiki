@@ -148,11 +148,20 @@ it when the first page is made through the website, so:
    git add . && git commit -m "update" && git push
    ```
 
-   Every `.md` file becomes a page; the file name is the page title.
+   Every `.md` file becomes a page; the file name is the page title. Two names
+   are special: `_Sidebar.md` is rendered beside every page and `_Footer.md`
+   under every page, which is how the wiki gets navigation. Neither has an
+   equivalent on the site, where the row of links at the top and bottom of each
+   page does the same job.
 
 Settings -> General -> Features -> **Wikis** has to be ticked (it is by
 default) and, if you want only you to edit it, tick "Restrict editing to
 collaborators only". Reading is public for a public repo.
+
+The wiki pages are generated from `docs/` rather than written twice: the
+Jekyll front matter is stripped, the site's link targets are rewritten to wiki
+page names, and the sidebar and footer are added. Keeping one source means the
+two cannot drift.
 
 Suggested pages: `Home` (this guide), `Installing`, `Settings and providers`,
 `Chat bots and sessions`, `Troubleshooting`.

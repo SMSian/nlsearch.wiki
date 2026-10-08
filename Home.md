@@ -2,9 +2,6 @@
 
 **Home** · [Installing](Installing) · [Chat bots](Chat-bots-and-sessions) · [Releasing](Releasing-and-publishing) · [Troubleshooting](Troubleshooting)
 
-**Start** · [Installing](Installing) · [Chat bots](Chat-bots-and-sessions) · [Releasing](Releasing-and-publishing) · [Troubleshooting](Troubleshooting)
-{: .nav }
-
 nlsearch is an Elasticsearch plugin that adds one endpoint, `_nl`. You send it a
 sentence, it asks a language model to turn the sentence into the matching
 Elasticsearch call, runs that call, and hands you back the result together with
@@ -91,9 +88,10 @@ cause of the failure stated immediately before the request. If the plugin itself
 refused the plan, there is no second try, so a refused "delete everything" never
 turns into a narrower delete.
 
-If two fields would each give a different answer and nothing says which is
-meant, the answer is `"action": "reply"` and a question back, rather than a
-guess. A badly typed request with one obvious meaning is still worked out. A query against the wrong field does
+If two different fields would each answer the words and nothing says which is
+meant, the answer is `"action": "reply"` and a question back rather than a
+guess. Chatty, rude or badly typed requests are not questioned, they are
+stripped down to what was actually asked. A query against the wrong field does
 not fail; it returns documents and a confident sentence about them, which is the
 one kind of wrong answer nobody catches.
 
@@ -163,11 +161,6 @@ All of them can be changed while the cluster is running:
 PUT _cluster/settings
 {"persistent": {"nlsearch.provider": "anthropic", "nlsearch.model": "claude-sonnet-4-5", "nlsearch.api_key": "sk-ant-..."}}
 ```
-
----
-
-**Start** · [Installing](Installing) · [Chat bots](Chat-bots-and-sessions) · [Releasing](Releasing-and-publishing) · [Troubleshooting](Troubleshooting)
-{: .nav }
 
 ---
 

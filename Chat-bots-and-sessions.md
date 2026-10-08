@@ -158,8 +158,9 @@ the three. The top of the answer is unchanged in every mode: `action`, `index`,
 view.
 
 When `action` is `reply`, nothing ran and `text` is a sentence to show the user
-as is: the request was not about the data, something was missing, or two fields
-would each have given a different answer and it is asking which you meant. Show
+as is: the request was not about the data, something was missing, or two
+different fields would each have answered the words and it is asking which you
+meant. Show
 it and let them answer in the same session. A bot that treats `reply` as a
 failure throws away the one safe move available when a question is ambiguous.
 
