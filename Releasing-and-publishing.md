@@ -158,10 +158,16 @@ Settings -> General -> Features -> **Wikis** has to be ticked (it is by
 default) and, if you want only you to edit it, tick "Restrict editing to
 collaborators only". Reading is public for a public repo.
 
-The wiki pages are generated from `docs/` rather than written twice: the
-Jekyll front matter is stripped, the site's link targets are rewritten to wiki
-page names, and the sidebar and footer are added. Keeping one source means the
-two cannot drift.
+The wiki pages are generated from `docs/` rather than written twice. The Jekyll
+front matter is stripped, the site's navigation rows are removed (they carry a
+kramdown attribute that a wiki would print literally), link targets are
+rewritten to wiki page names, and the sidebar and footer are added. Keeping one
+source means the two cannot drift.
+
+One thing to watch if you write that script yourself: match the navigation rows
+on the attribute, not on the first link in the row. The current page is bold
+rather than linked, so a pattern anchored to a link removes the rows on every
+page except the one you are looking at.
 
 Suggested pages: `Home` (this guide), `Installing`, `Settings and providers`,
 `Chat bots and sessions`, `Troubleshooting`.
