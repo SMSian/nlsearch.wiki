@@ -252,113 +252,49 @@ the old version deleted first if the contents changed.
 
 ## 7. Maven Central
 
-The release workflow also tries to push the jar to Maven Central, through the
-Sonatype **Central Portal**. It is the last step and it is marked
-`continue-on-error`, so if Central is rate limiting, the namespace is not
-verified yet or no signing key is set, the GitHub release and the GitHub
-Package above it are already done and unaffected. If nothing is configured the
-step prints what is missing and exits cleanly.
+Publishing to Maven Central happens in CI, on the same tag push as everything
+else. There is nothing to run on your own machine.
 
-### Where the server XML from Sonatype goes
+The step is last in the release workflow and marked `continue-on-error`, so if
+Central is rate limiting, the namespace is not verified yet or the signing key
+is missing, the GitHub release and the GitHub Package above it are already done
+and unaffected. With nothing configured it prints what is missing and exits
+cleanly, leaving the rest of the release green.
 
-Sonatype hands you a snippet like this:
+### Turning it on
 
-```xml
-<server>
-  <id>central</id>
-  <username>AbCdEfGh</username>
-  <password>a-long-generated-token</password>
-</server>
-```
+Four repository secrets, set once, under **Settings** -> **Secrets and
+variables** -> **Actions**:
 
-Where it belongs depends on what is doing the publishing.
-
-**Maven on your machine** — `~/.m2/settings.xml`, inside `<servers>`. Create
-the file if it is not there:
-
-```xml
-<settings>
-  <servers>
-    <server>
-      <id>central</id>
-      <username>AbCdEfGh</username>
-      <password>a-long-generated-token</password>
-    </server>
-  </servers>
-</settings>
-```
-
-**This project, which builds with Gradle** — Gradle does not read
-`settings.xml`. Put the same two values in `~/.gradle/gradle.properties`:
-
-```properties
-centralUsername=AbCdEfGh
-centralPassword=a-long-generated-token
-```
-
-That file is outside the repository, so the token never risks being committed.
-Environment variables `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` work too and
-take the same values.
-
-**GitHub Actions** — repository **Settings** -> **Secrets and variables** ->
-**Actions** -> **New repository secret**, twice:
-
-| secret | value |
+| secret | what goes in it |
 |---|---|
-| `CENTRAL_USERNAME` | the `<username>` from the snippet |
-| `CENTRAL_PASSWORD` | the `<password>` from the snippet |
-| `SIGNING_KEY` | your GPG private key, armoured (see below) |
-| `SIGNING_PASSWORD` | the passphrase for that key |
+| `CENTRAL_USERNAME` | the `<username>` from the Sonatype token |
+| `CENTRAL_PASSWORD` | the `<password>` from the Sonatype token |
+| `SIGNING_KEY` | the armoured GPG private key, `-----BEGIN` line included |
+| `SIGNING_PASSWORD` | that key's passphrase |
 
-### The two prerequisites
+And one variable, on the **Variables** tab beside them:
 
-Central is stricter than GitHub Packages, and neither of these can be done from
-the build:
+| variable | what goes in it |
+|---|---|
+| `MAVEN_GROUP` | the namespace you verified, for example `io.github.smsian` |
 
-**A verified namespace.** Central only accepts a groupId you have proved you
-own. `org.aeruto` would need the `aeruto.org` domain. The free route is
-`io.github.<your github username>`, verified by creating a repository Central
-names for you. Register at
-<https://central.sonatype.com/publishing/namespaces>, then set the repository
-variable `MAVEN_GROUP` (Settings -> Secrets and variables -> Actions ->
-Variables) to the verified namespace, for example `io.github.smsian`. Locally,
-pass `-PmavenGroup=io.github.smsian`.
+Central only accepts a groupId you have proved you own, which is why the
+namespace is a variable rather than fixed in `build.gradle`. Leave it unset and
+the build falls back to `org.aeruto`, which Central will reject unless you own
+`aeruto.org`.
 
-**A GPG signature on every file.** Central rejects unsigned releases.
+After that, every `git push origin v<version>` publishes there along with
+everything else. The upload lands in staging and the workflow sends the extra
+request the Portal needs to be told it is finished; release it from
+<https://central.sonatype.com/publishing/deployments>.
 
-```bash
-gpg --quick-generate-key "Your Name <you@example.com>" rsa4096 sign 2y
-gpg --list-secret-keys --keyid-format=long          # note the key id
-gpg --keyserver keyserver.ubuntu.com --send-keys <KEY_ID>   # Central checks here
-gpg --armor --export-secret-keys <KEY_ID>           # paste this into SIGNING_KEY
-```
-
-The whole armoured block goes into the secret, `-----BEGIN` line included.
-Without a key the build still works; it simply does not sign, and the Central
-step skips itself.
-
-### Publishing by hand
-
-```bash
-./gradlew publishMavenPublicationToCentralPortalRepository -PmavenGroup=io.github.smsian
-
-curl -X POST \
-  "https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/io.github.smsian" \
-  -H "Authorization: Bearer $(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64)"
-```
-
-The upload sits in staging until that second request tells the Portal it is
-finished, which is a step the old OSSRH service did not need. Then release it
-from <https://central.sonatype.com/publishing/deployments>.
-
-Once it is on Central, nobody needs a token to depend on it:
+The reason to bother, given the jar is already on GitHub Packages: Central
+needs no token to read, so anyone can depend on it with one line.
 
 ```groovy
 implementation 'io.github.smsian:nlsearch:0.1-alpha-9.5.5'
 ```
-
-which is the one real advantage over GitHub Packages, where even reading a
-public package requires a token.
 
 ## 8. Making it live, start to finish
 
