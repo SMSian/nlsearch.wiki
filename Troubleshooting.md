@@ -36,3 +36,4 @@ logs through SLF4J and there is no logging backend inside the plugin. Harmless.
 **Nothing in the logs**
 The plugin only logs when it could not save history or send an error. Look at
 the response, everything is in there: the model used, the plan, the result.
+

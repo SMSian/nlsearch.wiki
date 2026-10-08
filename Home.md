@@ -177,7 +177,190 @@ To change the look, swap `theme:` in `docs/_config.yml` for another
 [supported theme](https://pages.github.com/themes/), for example
 `jekyll-theme-minimal` or `jekyll-theme-slate`.
 
-## 6. Making it live, start to finish
+## 6. The jar on GitHub Packages
+
+Every tag also publishes the jar to GitHub Packages, the Maven repository
+attached to this repository. The release workflow does it with the token GitHub
+gives the run, so again there is no secret to add; the job just asks for the
+`packages: write` permission.
+
+What goes up, under `org.aeruto:nlsearch:<plugin>-<elasticsearch>`:
+
+| file | what it is |
+|---|---|
+| `nlsearch-0.1-alpha-9.5.5.jar` | the plugin classes on their own |
+| `nlsearch-0.1-alpha-9.5.5-sources.jar` | the source, so an IDE can step into it |
+| `nlsearch-0.1-alpha-9.5.5-plugin.zip` | the installable bundle, the same one as on the Releases page |
+| `nlsearch-0.1-alpha-9.5.5.pom` | the dependencies |
+
+**To install the plugin you still want the zip**, either from the Releases page
+or the `-plugin.zip` above. The bare jar is not installable on its own: it holds
+no dependencies, no `plugin-descriptor.properties` and no entitlement policy.
+The jar is there for reading the code and for building something on top of it.
+
+Using it from another project, with Gradle:
+
+```groovy
+repositories {
+    maven {
+        url = uri('https://maven.pkg.github.com/SMSian/nlsearch')
+        credentials {
+            username = findProperty('gpr.user')
+            password = findProperty('gpr.key')
+        }
+    }
+}
+
+dependencies {
+    compileOnly 'org.aeruto:nlsearch:0.1-alpha-9.5.5'
+}
+```
+
+or Maven:
+
+```xml
+<repository>
+  <id>github</id>
+  <url>https://maven.pkg.github.com/SMSian/nlsearch</url>
+</repository>
+
+<dependency>
+  <groupId>org.aeruto</groupId>
+  <artifactId>nlsearch</artifactId>
+  <version>0.1-alpha-9.5.5</version>
+</dependency>
+```
+
+One wrinkle worth knowing: GitHub requires a token to **read** Maven packages,
+even public ones. Anyone consuming it needs a personal access token with
+`read:packages`, put in `~/.gradle/gradle.properties` as `gpr.user` and
+`gpr.key`, or in `~/.m2/settings.xml`. That is a GitHub rule, not something this
+project chose. The zip on the Releases page needs no token at all, which is why
+the install instructions point there.
+
+Publishing by hand needs a classic token with `write:packages`:
+
+```bash
+GITHUB_ACTOR=<you> GITHUB_TOKEN=<token> ./gradlew publish
+```
+
+Packages show up under the repository's **Packages** section on the right of
+the code page, and at
+<https://github.com/SMSian/nlsearch/packages>. Deleting a published version is
+done from there; a version cannot be overwritten, so a re-released tag needs
+the old version deleted first if the contents changed.
+
+## 7. Maven Central
+
+The release workflow also tries to push the jar to Maven Central, through the
+Sonatype **Central Portal**. It is the last step and it is marked
+`continue-on-error`, so if Central is rate limiting, the namespace is not
+verified yet or no signing key is set, the GitHub release and the GitHub
+Package above it are already done and unaffected. If nothing is configured the
+step prints what is missing and exits cleanly.
+
+### Where the server XML from Sonatype goes
+
+Sonatype hands you a snippet like this:
+
+```xml
+<server>
+  <id>central</id>
+  <username>AbCdEfGh</username>
+  <password>a-long-generated-token</password>
+</server>
+```
+
+Where it belongs depends on what is doing the publishing.
+
+**Maven on your machine** — `~/.m2/settings.xml`, inside `<servers>`. Create
+the file if it is not there:
+
+```xml
+<settings>
+  <servers>
+    <server>
+      <id>central</id>
+      <username>AbCdEfGh</username>
+      <password>a-long-generated-token</password>
+    </server>
+  </servers>
+</settings>
+```
+
+**This project, which builds with Gradle** — Gradle does not read
+`settings.xml`. Put the same two values in `~/.gradle/gradle.properties`:
+
+```properties
+centralUsername=AbCdEfGh
+centralPassword=a-long-generated-token
+```
+
+That file is outside the repository, so the token never risks being committed.
+Environment variables `CENTRAL_USERNAME` and `CENTRAL_PASSWORD` work too and
+take the same values.
+
+**GitHub Actions** — repository **Settings** -> **Secrets and variables** ->
+**Actions** -> **New repository secret**, twice:
+
+| secret | value |
+|---|---|
+| `CENTRAL_USERNAME` | the `<username>` from the snippet |
+| `CENTRAL_PASSWORD` | the `<password>` from the snippet |
+| `SIGNING_KEY` | your GPG private key, armoured (see below) |
+| `SIGNING_PASSWORD` | the passphrase for that key |
+
+### The two prerequisites
+
+Central is stricter than GitHub Packages, and neither of these can be done from
+the build:
+
+**A verified namespace.** Central only accepts a groupId you have proved you
+own. `org.aeruto` would need the `aeruto.org` domain. The free route is
+`io.github.<your github username>`, verified by creating a repository Central
+names for you. Register at
+<https://central.sonatype.com/publishing/namespaces>, then set the repository
+variable `MAVEN_GROUP` (Settings -> Secrets and variables -> Actions ->
+Variables) to the verified namespace, for example `io.github.smsian`. Locally,
+pass `-PmavenGroup=io.github.smsian`.
+
+**A GPG signature on every file.** Central rejects unsigned releases.
+
+```bash
+gpg --quick-generate-key "Your Name <you@example.com>" rsa4096 sign 2y
+gpg --list-secret-keys --keyid-format=long          # note the key id
+gpg --keyserver keyserver.ubuntu.com --send-keys <KEY_ID>   # Central checks here
+gpg --armor --export-secret-keys <KEY_ID>           # paste this into SIGNING_KEY
+```
+
+The whole armoured block goes into the secret, `-----BEGIN` line included.
+Without a key the build still works; it simply does not sign, and the Central
+step skips itself.
+
+### Publishing by hand
+
+```bash
+./gradlew publishMavenPublicationToCentralPortalRepository -PmavenGroup=io.github.smsian
+
+curl -X POST \
+  "https://ossrh-staging-api.central.sonatype.com/manual/upload/defaultRepository/io.github.smsian" \
+  -H "Authorization: Bearer $(printf '%s:%s' "$CENTRAL_USERNAME" "$CENTRAL_PASSWORD" | base64)"
+```
+
+The upload sits in staging until that second request tells the Portal it is
+finished, which is a step the old OSSRH service did not need. Then release it
+from <https://central.sonatype.com/publishing/deployments>.
+
+Once it is on Central, nobody needs a token to depend on it:
+
+```groovy
+implementation 'io.github.smsian:nlsearch:0.1-alpha-9.5.5'
+```
+
+which is the one real advantage over GitHub Packages, where even reading a
+public package requires a token.
+
+## 8. Making it live, start to finish
 
 In order:
 
@@ -191,7 +374,10 @@ In order:
    URL, so it works the moment the release exists.
 5. **Wiki**: create the Home page with this guide; add more pages as needed.
 6. **Pages**: Settings -> Pages -> main / docs, so the site goes live.
-7. **Tell people**: the repo description and topics (Settings -> General ->
+7. **Packages**: check the jar appeared under the repository's Packages.
+8. **Central** (optional): verify a namespace, add the four secrets, and the
+   next tag publishes there too.
+9. **Tell people**: the repo description and topics (Settings -> General ->
    Topics: `elasticsearch`, `elasticsearch-plugin`, `langchain4j`, `ollama`,
    `natural-language`, `chatbot`) make it findable on GitHub search.
 
@@ -200,7 +386,7 @@ release, and a model (Ollama with `qwen2.5-coder:7b` works out of the box, or
 an API key for OpenAI, Anthropic or Gemini in `elasticsearch.yml`). The README
 has the three commands.
 
-## 7. Local build, for reference
+## 9. Local build, for reference
 
 ```bash
 git clone git@github.com:SMSian/nlsearch.git
@@ -212,3 +398,4 @@ cd nlsearch
 
 Needs JDK 21 or newer on the machine that builds; the plugin itself runs on the
 JDK bundled with Elasticsearch.
+

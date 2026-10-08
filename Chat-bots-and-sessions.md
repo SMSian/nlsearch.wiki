@@ -33,8 +33,8 @@ has no idea what "the ones" were.
 
 ## What is actually stored
 
-One document per session in an index called `nlsearch-history`, holding the
-last 10 turns. Each turn is three strings:
+One document per session in `.nlsearch-history`, holding the whole
+conversation. Each turn is three strings:
 
 ```json
 {
@@ -52,19 +52,23 @@ carries the ids and names of the first few hits, which is how a later "make it
 22" knows which document you mean. After a failure it carries the error, so the
 model can correct itself instead of repeating the mistake.
 
-The index is created the first time a request carries a session, and it is
-created **hidden**, so a search over `*` never reads other people's
-conversations. The model is not allowed to name it either; a plan that targets
-`nlsearch-history` is refused.
+Every turn is kept, so a conversation can be replayed or audited in full. Only
+the last ten are replayed to the model, because that is all a context window
+has room for.
+
+`.nlsearch-history` is a registered **system index**. Elasticsearch keeps it out
+of every wildcard and out of `_cat/indices`, and refuses writes that do not come
+from the plugin itself. The model is not allowed to name it either; a plan that
+targets it is refused.
 
 ## Working with the history
 
 ```bash
 # one conversation
-curl -s localhost:9200/nlsearch-history/_doc/chat-123?pretty
+curl -s localhost:9200/.nlsearch-history/_doc/chat-123?pretty
 
 # just the turns
-curl -s localhost:9200/nlsearch-history/_doc/chat-123 | python3 -c '
+curl -s localhost:9200/.nlsearch-history/_doc/chat-123 | python3 -c '
 import json, sys
 for i, t in enumerate(json.load(sys.stdin)["_source"]["turns"], 1):
     print(i, t["prompt"])
@@ -72,11 +76,11 @@ for i, t in enumerate(json.load(sys.stdin)["_source"]["turns"], 1):
 '
 
 # which conversations exist
-curl -s 'localhost:9200/nlsearch-history/_search?size=50&_source=updated&pretty'
+curl -s 'localhost:9200/.nlsearch-history/_search?size=50&_source=updated&pretty'
 
 # forget one, or all of them
-curl -s -XDELETE localhost:9200/nlsearch-history/_doc/chat-123
-curl -s -XDELETE localhost:9200/nlsearch-history
+curl -s -XDELETE localhost:9200/.nlsearch-history/_doc/chat-123
+curl -s -XDELETE localhost:9200/.nlsearch-history
 ```
 
 Because it is an ordinary index you can treat it like one: snapshot it, add an
@@ -84,7 +88,7 @@ ILM policy to expire old conversations, or delete by query on `updated` to drop
 anything older than a month.
 
 ```bash
-curl -s -XPOST 'localhost:9200/nlsearch-history/_delete_by_query' \
+curl -s -XPOST 'localhost:9200/.nlsearch-history/_delete_by_query' \
   -H 'Content-Type: application/json' \
   -d '{"query": {"range": {"updated": {"lt": "now-30d"}}}}'
 ```
@@ -100,9 +104,12 @@ something like that on a schedule.
 - **Send the turns of a session one after another.** The history is read at the
   start of a request and written at the end, so two requests racing on the same
   session can lose a turn. Bots usually serialise per conversation anyway.
-- **Ten turns is the window.** Older turns fall off. For a long conversation
-  that keeps circling one topic this is plenty; for one that wanders, start a
-  new session.
+- **Everything is kept, ten turns are replayed.** The document holds the whole
+  conversation; the model only sees the last ten. For a conversation that keeps
+  circling one topic that is plenty; for one that wanders, start a new session.
+  A very long conversation makes a large document that is rewritten on every
+  turn, so start a new session rather than letting one run for thousands of
+  messages.
 - **History is best effort.** If the history index cannot be written the request
   still succeeds and the failure is logged. You never get an error because of
   history.
@@ -110,11 +117,39 @@ something like that on a schedule.
 
 ## Showing the answer
 
-The response has two halves. The top is what the model decided (`action`,
-`index`, `body` and so on), which is good for a "here is what I did" line or a
-debug view. `result` is the ordinary Elasticsearch response, so for a search the
-hits are at `result.hits.hits`, for a grouped question at `result.aggregations`,
-and for a write at `result.result` (`created`, `updated`, `deleted`).
+This is the part that makes a bot easy to write. Every answer carries
+`response`: a sentence the model wrote from what Elasticsearch returned, ready
+to send straight to the person.
+
+```json
+{
+  "action": "search",
+  "response": "There are 5 products out of stock.",
+  "result": { "hits": { "total": { "value": 5 } } }
+}
+```
+
+So the simplest possible bot is: forward the message, print `response`. No
+formatting of hits, no counting, no deciding whether a number or a list is the
+answer. The model already did that.
+
+`result` is the ordinary Elasticsearch response, there when you want to do more
+than print a line: the hits are at `result.hits.hits`, a grouped question at
+`result.aggregations`, a write at `result.result` (`created`, `updated`,
+`deleted`). Show the sentence, draw a table from the data.
+
+Ask for less when you want less:
+
+| `response` | you get | when |
+|---|---|---|
+| missing, or `both` | the sentence and the data | the usual case for a bot |
+| `explain` | the sentence only | the answer goes straight to a person |
+| `raw` | the data only | your own code reads it, and you want the speed |
+
+Writing the sentence is one more call to the model, so `raw` is the quickest of
+the three. The top of the answer is unchanged in every mode: `action`, `index`,
+`body` and the rest, which is good for a "here is what I did" line or a debug
+view.
 
 When `action` is `reply`, nothing ran and `text` is a sentence to show the user
 as is: the request was not about the data, or something was missing.

@@ -1,4 +1,4 @@
-# Installing nlsearch
+# Installing
 
 You need three things: Elasticsearch 9.5.5, the plugin zip for that exact
 version, and a model to talk to.
@@ -72,3 +72,4 @@ curl -XPOST localhost:9200/_nl -H 'Content-Type: application/json' -d '{"prompt"
 `GET _cat/plugins` lists `nlsearch` when it loaded. If the node refuses to
 start, the log (`logs/<cluster name>.log`) says why; the usual reason is a
 version mismatch.
+
