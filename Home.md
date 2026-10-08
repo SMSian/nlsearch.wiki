@@ -31,7 +31,7 @@ Two workflow files live in `.github/workflows/`:
 
 | file          | runs when                       | does |
 |---------------|---------------------------------|------|
-| `build.yml`   | every push to `main`, every PR  | `./gradlew test bundle`, keeps the zip as a build artifact for 90 days |
+| `build.yml`   | every push on every branch, every PR | runs the tests and keeps the zip, the jar and the sources jar as an artifact for 90 days |
 | `release.yml` | a tag starting with `v` is pushed | builds for the Elasticsearch version in the tag, runs the tests, creates the GitHub release and attaches the zip |
 
 Both use the free `ubuntu-latest` runner, JDK 21 from `actions/setup-java`, and
@@ -57,10 +57,21 @@ secret to add.
    permissions** must be selected (it is the default for new repos). The
    release job needs it to create releases.
 
-### Watching a build
+### Getting a build of any commit
 
-Actions tab -> pick the run -> the `build` job shows every step. The zip is at
-the bottom of the run page under "Artifacts".
+Every commit on every branch is built, so you never have to build one yourself
+to try it. Actions tab -> pick the run -> the artifact is at the bottom of the
+run page, named after the commit, holding:
+
+```
+nlsearch-0.1-9.5.5.zip        install this with elasticsearch-plugin
+nlsearch-0.1.jar              the plugin classes
+nlsearch-0.1-sources.jar      the source, for an IDE
+```
+
+The version is the one in `build.gradle` whichever branch it came from, the
+same version a release builds, so a branch artifact and the published zip are
+the same thing from different commits. They are kept for 90 days.
 
 ## 3. Making a release
 
