@@ -158,6 +158,32 @@ Errors come back as normal Elasticsearch errors with a `reason` written for a
 person, so a bot can show it: 400 when the plan was refused, 404 for an index
 that is not there, 502 when the model is unreachable or produced nonsense.
 
+## Teaching it about your data
+
+A bot is only as good as what the model knows about the indices behind it. Field
+names like `dept`, `status_flag` and `vendor_cd` mean nothing on their own, and
+a model asked to guess will guess confidently and wrongly.
+
+`POST /_nl/analyze` looks at real documents and writes down what the fields and
+their coded values mean. It happens automatically on the first question and is
+then kept, so a bot does not have to do anything. Two things are worth doing
+deliberately though:
+
+- **Call it once at deploy time**, so the first person to ask a question does not
+  pay for it.
+- **Call it with a `session`** when a conversation reveals something the data
+  does not say. The briefing is then kept for that conversation alone:
+
+  ```bash
+  curl -XPOST localhost:9200/_nl/analyze \
+    -H 'Content-Type: application/json' \
+    -d '{"index": "inventory", "session": "chat-123", "force": true}'
+  ```
+
+`GET /_nl/analyze` shows what it currently believes, which is the first place to
+look when an answer comes back wrong: usually the briefing has a field's meaning
+wrong, and that is visible in one read.
+
 ## Keeping users safe
 
 - Send `"dry_run": true` first for anything that sounds destructive and show the
