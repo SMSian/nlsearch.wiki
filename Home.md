@@ -2,11 +2,11 @@
 
 This is the hands-on guide for the [nlsearch](https://github.com/SMSian/nlsearch)
 repo: how the GitHub Actions build works, how a release gets onto the Releases
-page, how to publish the docs on the wiki and as a gist, and what "making it
+page, how to publish the docs on the wiki and as a website, and what "making it
 live" means for this project. Everything here runs on GitHub's free tier.
 
-The same text is meant to live on the repo's wiki (Home page) and in a public
-gist, so people can read it without cloning anything.
+The same text is on the repo's wiki (Home page) and on the documentation site,
+so people can read it without cloning anything.
 
 ---
 
@@ -144,20 +144,38 @@ collaborators only". Reading is public for a public repo.
 Suggested pages: `Home` (this guide), `Installing`, `Settings and providers`,
 `Chat bots and sessions`, `Troubleshooting`.
 
-## 5. The gist
+## 5. The documentation site (GitHub Pages)
 
-A gist is a stand-alone page for one or more files, good for sharing this
-guide as a link.
+The `docs/` folder in the repository is published as a website at
+<https://smsian.github.io/nlsearch/>. It is plain Markdown rendered by Jekyll
+with one of GitHub's built-in themes, set in `docs/_config.yml`.
 
-1. Go to https://gist.github.com (signed in).
-2. File name: `nlsearch-release-guide.md`. Paste this document.
-3. Choose **Create public gist** so anyone with the link, or searching, can
-   see it. ("Secret" gists are readable by anyone with the link but not listed.)
-4. Copy the URL and put it in the repo README and the wiki Home page so people
-   find it.
+To turn it on, once:
 
-A gist is also a git repository (`git clone https://gist.github.com/<id>.git`),
-so it can be updated with git the same way as the wiki.
+1. Repository **Settings** -> **Pages**.
+2. Source: **Deploy from a branch**.
+3. Branch: **main**, folder: **/docs**. Save.
+
+GitHub builds the site and the URL appears on that page a minute later. After
+that every push to `main` that touches `docs/` rebuilds it; the progress shows
+up under the Actions tab as a "pages build and deployment" run.
+
+The pages are:
+
+| file | page |
+|------|------|
+| `docs/index.md` | the landing page |
+| `docs/installing.md` | Elasticsearch, the plugin, a model |
+| `docs/chat-bots.md` | the request loop and the response |
+| `docs/releasing.md` | this document |
+| `docs/troubleshooting.md` | what the errors mean |
+
+Each file starts with a small front matter block (`---` / `title:` / `---`).
+Without it Jekyll copies the file through raw and the theme is not applied.
+
+To change the look, swap `theme:` in `docs/_config.yml` for another
+[supported theme](https://pages.github.com/themes/), for example
+`jekyll-theme-minimal` or `jekyll-theme-slate`.
 
 ## 6. Making it live, start to finish
 
@@ -172,7 +190,7 @@ In order:
 4. **README points at it**: the install command in the README uses the release
    URL, so it works the moment the release exists.
 5. **Wiki**: create the Home page with this guide; add more pages as needed.
-6. **Gist**: public gist with this guide, link it from the README.
+6. **Pages**: Settings -> Pages -> main / docs, so the site goes live.
 7. **Tell people**: the repo description and topics (Settings -> General ->
    Topics: `elasticsearch`, `elasticsearch-plugin`, `langchain4j`, `ollama`,
    `natural-language`, `chatbot`) make it findable on GitHub search.
