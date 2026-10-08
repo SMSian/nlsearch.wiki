@@ -159,15 +159,17 @@ default) and, if you want only you to edit it, tick "Restrict editing to
 collaborators only". Reading is public for a public repo.
 
 The wiki pages are generated from `docs/` rather than written twice. The Jekyll
-front matter is stripped, the site's navigation rows are removed (they carry a
-kramdown attribute that a wiki would print literally), link targets are
-rewritten to wiki page names, and the sidebar and footer are added. Keeping one
-source means the two cannot drift.
+front matter is stripped, the site's navigation rows are swapped for wiki ones
+because the link targets differ, and the sidebar and footer are added. Keeping
+one source means the two cannot drift.
 
-One thing to watch if you write that script yourself: match the navigation rows
-on the attribute, not on the first link in the row. The current page is bold
-rather than linked, so a pattern anchored to a link removes the rows on every
-page except the one you are looking at.
+Two things to watch if you write that script yourself. Match the navigation rows
+by their shape, a single line of entries separated by middle dots, not by the
+first link in the row: the current page is bold rather than linked, so a pattern
+anchored to a link strips the rows on every page except the one you are looking
+at. And keep the rows plain markdown. A kramdown attribute such as `{: .nav }`
+styles them nicely on the site and is printed as literal text by the wiki and by
+GitHub's own file view.
 
 Suggested pages: `Home` (this guide), `Installing`, `Settings and providers`,
 `Chat bots and sessions`, `Troubleshooting`.
