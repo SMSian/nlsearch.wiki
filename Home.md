@@ -124,8 +124,11 @@ rather than a guess, and that briefing goes in front of every later question.
 
 You never have to call it: the first question about an index triggers it, and
 the result is kept, so only that first question pays. It is redone when the
-mapping changes or after `nlsearch.analysis_ttl`, 24 hours by default. An index
-with nothing in it is skipped and analysed once it has documents. Pass a
+mapping changes or after `nlsearch.analysis_ttl`, 24 hours by default. It writes
+down what codes mean, not what the data contains, so an index whose values are
+already plain English gets a one-line briefing saying there was nothing to
+decode. An index with nothing in it is skipped and analysed once it has
+documents. Pass a
 `session` to keep a briefing for one conversation alone.
 
 | | |
