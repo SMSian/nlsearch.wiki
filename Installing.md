@@ -24,7 +24,7 @@ xpack.security.enabled: false
 ## 2. The plugin
 
 ```bash
-bin/elasticsearch-plugin install https://github.com/SMSian/nlsearch/releases/download/v0.1-alpha-9.5.5/nlsearch-0.1-alpha-9.5.5.zip
+bin/elasticsearch-plugin install https://github.com/SMSian/nlsearch/releases/download/v0.1-9.5.5/nlsearch-0.1-9.5.5.zip
 ```
 
 It asks you to accept two entitlements (`outbound_network` and
