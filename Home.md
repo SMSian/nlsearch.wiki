@@ -250,53 +250,7 @@ the code page, and at
 done from there; a version cannot be overwritten, so a re-released tag needs
 the old version deleted first if the contents changed.
 
-## 7. Maven Central
-
-Publishing to Maven Central happens in CI, on the same tag push as everything
-else. There is nothing to run on your own machine.
-
-The step is last in the release workflow and marked `continue-on-error`, so if
-Central is rate limiting, the namespace is not verified yet or the signing key
-is missing, the GitHub release and the GitHub Package above it are already done
-and unaffected. With nothing configured it prints what is missing and exits
-cleanly, leaving the rest of the release green.
-
-### Turning it on
-
-Four repository secrets, set once, under **Settings** -> **Secrets and
-variables** -> **Actions**:
-
-| secret | what goes in it |
-|---|---|
-| `CENTRAL_USERNAME` | the `<username>` from the Sonatype token |
-| `CENTRAL_PASSWORD` | the `<password>` from the Sonatype token |
-| `SIGNING_KEY` | the armoured GPG private key, `-----BEGIN` line included |
-| `SIGNING_PASSWORD` | that key's passphrase |
-
-And one variable, on the **Variables** tab beside them:
-
-| variable | what goes in it |
-|---|---|
-| `MAVEN_GROUP` | the namespace you verified, for example `io.github.smsian` |
-
-Central only accepts a groupId you have proved you own, which is why the
-namespace is a variable rather than fixed in `build.gradle`. Leave it unset and
-the build falls back to `org.aeruto`, which Central will reject unless you own
-`aeruto.org`.
-
-After that, every `git push origin v<version>` publishes there along with
-everything else. The upload lands in staging and the workflow sends the extra
-request the Portal needs to be told it is finished; release it from
-<https://central.sonatype.com/publishing/deployments>.
-
-The reason to bother, given the jar is already on GitHub Packages: Central
-needs no token to read, so anyone can depend on it with one line.
-
-```groovy
-implementation 'io.github.smsian:nlsearch:0.1-9.5.5'
-```
-
-## 8. Making it live, start to finish
+## 7. Making it live, start to finish
 
 In order:
 
@@ -311,9 +265,7 @@ In order:
 5. **Wiki**: create the Home page with this guide; add more pages as needed.
 6. **Pages**: Settings -> Pages -> main / docs, so the site goes live.
 7. **Packages**: check the jar appeared under the repository's Packages.
-8. **Central** (optional): verify a namespace, add the four secrets, and the
-   next tag publishes there too.
-9. **Tell people**: the repo description and topics (Settings -> General ->
+8. **Tell people**: the repo description and topics (Settings -> General ->
    Topics: `elasticsearch`, `elasticsearch-plugin`, `langchain4j`, `ollama`,
    `natural-language`, `chatbot`) make it findable on GitHub search.
 
@@ -322,7 +274,7 @@ release, and a model (Ollama with `qwen2.5-coder:7b` works out of the box, or
 an API key for OpenAI, Anthropic or Gemini in `elasticsearch.yml`). The README
 has the three commands.
 
-## 9. Local build, for reference
+## 8. Local build, for reference
 
 ```bash
 git clone git@github.com:SMSian/nlsearch.git
