@@ -1,5 +1,7 @@
 # Chat bots and sessions
 
+[Home](Home) · [Installing](Installing) · **Chat bots** · [Releasing](Releasing-and-publishing) · [Troubleshooting](Troubleshooting)
+
 nlsearch is one endpoint on purpose. A bot does not have to know index names or
 query DSL; it forwards what the person typed and gets back what happened.
 
@@ -114,6 +116,10 @@ something like that on a schedule.
   still succeeds and the failure is logged. You never get an error because of
   history.
 - **Nothing is shared between sessions.** Two sessions never see each other.
+- **A follow-up stays on the index the conversation is already about.** "now
+  only the ones in stock" narrows what you were just shown; it does not go
+  looking for a better-fitting index. To move to another index, name it.
+  Starting a new topic is what a new session is for.
 
 ## Showing the answer
 
@@ -152,7 +158,10 @@ the three. The top of the answer is unchanged in every mode: `action`, `index`,
 view.
 
 When `action` is `reply`, nothing ran and `text` is a sentence to show the user
-as is: the request was not about the data, or something was missing.
+as is: the request was not about the data, something was missing, or two fields
+would each have given a different answer and it is asking which you meant. Show
+it and let them answer in the same session. A bot that treats `reply` as a
+failure throws away the one safe move available when a question is ambiguous.
 
 Errors come back as normal Elasticsearch errors with a `reason` written for a
 person, so a bot can show it: 400 when the plan was refused, 404 for an index
@@ -199,3 +208,7 @@ wrong, and that is visible in one read.
 - Small local models are fine for one index with clear field names. For many
   indices, vague questions, or long conversations, a bigger model answers far
   better. Switching is one `PUT _cluster/settings`.
+
+---
+
+[Home](Home) · [Installing](Installing) · **Chat bots** · [Releasing](Releasing-and-publishing) · [Troubleshooting](Troubleshooting)
